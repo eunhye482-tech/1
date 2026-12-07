@@ -19,14 +19,16 @@ const modeDescriptions = {
   practical:"큐넷의 작업형 분야에 맞춘 학습용 문제야. 도면 읽기, 수목 특징 구별, 시공 순서와 안전을 확인해.",
   "mid-written":"조건을 읽고 축척, 경사, 재료 수량을 계산해. 단위를 맞춘 뒤 답을 골라 봐.",
   "mid-practical":"도면을 현장에 옮기는 치수를 계산하고 작업 순서를 확인해.",
-  "high-written":"공개 기출 문항과 기출·출제범위를 바탕으로 재구성한 문제를 풀어. 실제 기출은 회차와 문항 번호를 표시해.",
-  "high-practical":"큐넷 공개과제의 작업 영역을 바탕으로 재구성한 연습이야. 과제의 조건, 시공 과정, 검수 기준을 확인해."
+  "high-written":"조경산업기사 필기의 주요 개념과 계산을 연습해. 실제 기출은 종목·날짜·번호를 표시했어.",
+  "high-practical":"조경산업기사 실기에 맞춘 도면 검토·적산·검수 연습이야. 계산과 판단을 글로 써 보는 과제도 있어."
 };
 const state = Object.fromEntries(Object.keys(questionSets).map(mode => [mode, {index:0, answers:{}}]));
-const key = "landscape-study-answers-v1";
+const key = "landscape-study-answers-v2";
 try {
-  const saved=JSON.parse(localStorage.getItem(key) || "{}");
+  const currentSave=localStorage.getItem(key);
+  const saved=JSON.parse(currentSave || localStorage.getItem("landscape-study-answers-v1") || "{}");
   for(const mode of Object.keys(state)){
+    if (!currentSave && mode.startsWith("high")) continue;
     const index=saved[mode]?.index;
     if(Number.isInteger(index) && index>=0 && index<questionSets[mode].length) state[mode].index=index;
     for(const [i, answer] of Object.entries(saved[mode]?.answers ?? {})) {
@@ -46,7 +48,7 @@ function home() {
     <div class="actions"><a class="button" href="#learn">그림으로 배우기</a><a class="button secondary" href="#written">필기 문제 풀기</a></div></div>
     ${illustration("plan")}
   </section>
-  <section><h2>학습 단계 고르기</h2><div class="card-grid level-chooser"><a class="card card-link" href="#learn"><h3>초급</h3><p>처음 보는 말도 그림으로 이해해.</p></a><a class="card card-link" href="#mid"><h3>중급</h3><p>중학생 수준의 계산과 현장 판단으로 연습해.</p></a><a class="card card-link" href="#high"><h3>고급</h3><p>고등학생·성인 수준의 시험 용어와 문제로 연습해.</p></a></div></section><section><h2>초급부터 시작하기</h2><div class="card-grid">
+  <section><h2>학습 단계 고르기</h2><div class="card-grid level-chooser"><a class="card card-link" href="#learn"><h3>초급</h3><p>처음 보는 말도 그림으로 이해해.</p></a><a class="card card-link" href="#mid"><h3>중급</h3><p>중학생 수준의 계산과 현장 판단으로 연습해.</p></a><a class="card card-link" href="#high"><h3>고급</h3><p>조경산업기사 수준의 설계·식재·시공·관리 판단을 연습해.</p></a></div></section><section><h2>초급부터 시작하기</h2><div class="card-grid">
     <a class="card card-link" href="#learn"><h3>그림 개념서</h3><p>공원을 조사하고, 나무를 심고, 돌보는 과정을 그림으로 읽어.</p></a>
     <a class="card card-link" href="#written"><h3>필기 50문항</h3><p>설계, 재료, 시공, 관리에서 자주 나오는 개념을 풀어 봐.</p></a>
     <a class="card card-link" href="#practical"><h3>실기 50문항</h3><p>도면과 나무를 알아보고 실제 작업 순서를 확인해.</p></a>
@@ -112,7 +114,7 @@ function route() {
   const match=/^lesson-(\d+)$/.exec(hash);
   const lesson=match?Number(match[1]):-1;
   const higher=/^(mid|high)-lesson-(\d+)$/.exec(hash);
-  if (higher && Number(higher[2])<levelLessons.length) main.innerHTML=higherLesson(higher[1],Number(higher[2]));
+  if (higher && Number(higher[2])<differentiatedLessons[higher[1]].length) main.innerHTML=higherLesson(higher[1],Number(higher[2]));
   else if (hash==="mid" || hash==="high") main.innerHTML=levelPage(hash);
   else if (hash==="high-work") main.innerHTML=workPage();
   else if(lesson>=0&&lesson<concepts.length) main.innerHTML=lessonPage(lesson);
@@ -121,6 +123,7 @@ function route() {
   else if(Object.hasOwn(state,hash)) main.innerHTML=practice(hash);
   else main.innerHTML=home();
   main.querySelectorAll("[data-diagram]").forEach(canvas=>drawDiagram(canvas,canvas.dataset.diagram));
+  main.querySelectorAll("[data-level-graphic]").forEach(drawLevelGraphic);
   document.querySelectorAll("nav a").forEach(a=>{
     if(a.hash===location.hash || ((match || ["written","practical"].includes(hash))&&a.hash==="#learn") || (hash.startsWith("mid-")&&a.hash==="#mid") || (hash.startsWith("high-")&&a.hash==="#high")) a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
@@ -158,55 +161,55 @@ window.addEventListener("hashchange",route);
 
 const questionProvenance = {
   "high-written": {
-    0: "실제 기출 · 2016년 7월 10일 필기 2번 · CBT문제은행 수록"
+    0: "조경산업기사 실제 기출 · 2020년 8월 22일 필기 18번 · CBT문제은행 수록"
   }
 };
-questionSets["high-written"].unshift([
-  "조경사",
-  "영국 튜터왕조에서 유행했던 화단으로 낮게 깎은 회양목 등으로 화단을 여러 가지 기하학적 문양으로 구획 짓는 것은?",
-  "매듭화단", "기식화단", "카펫화단", "경재화단",
-  "매듭화단은 낮은 식물을 다듬어 끈이 얽힌 듯한 무늬를 만들고, 그 안을 나눠 꾸민 화단이야."
-]);
-questionSets["high-written"].pop();
-
 const levelInfo = {
-  mid: {name:"중급", lead:"학교 정원이나 공원을 떠올리면서 도면의 cm를 실제 m로 바꾸고, 물길·식재·관리 순서를 이유와 함께 설명해 봐."},
-  high: {name:"고급", lead:"시험 용어를 읽고 조건을 식으로 바꿔 봐. 도면과 시공 결과를 무엇으로 검사할지도 함께 배워."}
+  mid: {name:"중급", title:"그림을 보고 내가 판단하기", lead:"공원 도면에 표시된 거리, 높이, 나무의 특징을 읽어. 학습 그림의 숫자나 표시를 따라가고 직접 한 번 답을 생각해 봐."},
+  high: {name:"고급", title:"조경산업기사 개념서", lead:"조경계획 및 설계, 조경식재시공, 조경시설물시공, 조경관리 순으로 읽어. 도면과 수량이 맞는지, 조건이 충돌하면 무엇부터 확인할지 근거를 찾아."}
 };
+const industrialStandard="https://www.q-net.or.kr/cst006.do?artlSeq=5213455&brdId=Q006&gSite=Q&id=cst00602";
 
 function levelPage(mode) {
-  const {name,lead}=levelInfo[mode];
-  const topics=[...new Set(levelLessons.map(row=>row[0]))];
-  return `<p class="eyebrow">조경기능사 · ${name}</p><h1>${name} 개념서</h1><p class="lead">${lead}</p>
+  const {name,title,lead}=levelInfo[mode];
+  const rows=differentiatedLessons[mode];
+  const topics=[...new Set(rows.map(row=>row[0]))];
+  return `<p class="eyebrow">공원 한 바퀴 · ${name}</p><h1>${title}</h1><p class="lead">${lead}</p>
     <div class="actions"><a class="button" href="#${mode}-written">필기 50문항</a><a class="button secondary" href="#${mode}-practical">실기 50문항</a>
-    ${mode==="high"?'<a class="button secondary" href="#high-work">작업형 과제</a>':""}</div>
+    ${mode==="high"?'<a class="button secondary" href="#high-work">도면·필답형 과제</a>':""}</div>
     <section><h2>단원 목차</h2><div class="card-grid">${topics.map(group=>
-      `<section class="card"><h3>${group}</h3><ul class="link-list">${levelLessons.map(([section,title],i)=>
-        section===group?`<li><a href="#${mode}-lesson-${i}">${title}</a></li>`:"").join("")}</ul></section>`).join("")}</div></section>`;
+      `<section class="card"><h3>${group}</h3><ul class="link-list">${rows.map(([section,topic],i)=>
+        section===group?`<li><a href="#${mode}-lesson-${i}">${topic}</a></li>`:"").join("")}</ul></section>`).join("")}</div></section>
+    ${mode==="high"?`<p class="level-source"><a href="${industrialStandard}">큐넷 조경산업기사 출제기준</a></p>`:""}`;
 }
 function higherLesson(mode,index) {
-  const [section,title,kind,mid,high,point]=levelLessons[index];
-  return `<article class="article"><a class="eyebrow" href="#${mode}">${levelInfo[mode].name} · ${section}</a>
-    <h1>${title}</h1><p class="lead">${mode==="mid"?mid:high}</p>${illustration(kind)}
-    <section class="card"><h2>현장에서 이렇게 판단해</h2><p class="takeaway">${point}</p></section>
+  const rows=differentiatedLessons[mode];
+  const [section,title,scene,method,check,answer,kind,legend]=rows[index];
+  const intermediate=mode==="mid";
+  const application=intermediate
+    ? `<section class="card"><h2>직접 생각해 보기</h2><p>${check}</p><details><summary>이유와 답 보기</summary><p>${answer}</p></details></section>`
+    : `<section class="card"><h2>판단 근거</h2><p>${check}</p><p class="takeaway">${answer}</p></section>`;
+  return `<article class="article ${mode}-lesson"><a class="eyebrow" href="#${mode}">${levelInfo[mode].name} · ${section}</a>
+    <h1>${title}</h1><p class="lead">${scene}</p>${levelFigure(mode,kind,legend)}
+    <section class="card"><h2>${intermediate?"그림 읽는 법":"설계·시공 기준으로 해석하기"}</h2><p>${method}</p></section>${application}
     <div class="actions">${index>0?`<a class="button secondary" href="#${mode}-lesson-${index-1}">이전 단원</a>`:""}
-    <a class="button" href="${index+1<levelLessons.length?`#${mode}-lesson-${index+1}`:`#${mode}`}">${index+1<levelLessons.length?"다음 단원":"단계 목차"}</a>
+    <a class="button" href="${index+1<rows.length?`#${mode}-lesson-${index+1}`:`#${mode}`}">${index+1<rows.length?"다음 단원":"단계 목차"}</a>
     <a href="#${mode}-written">필기 연습</a><a href="#${mode}-practical">실기 연습</a></div></article>`;
 }
 
 const workTasks = [
-  ["도면 과제","가로 16m, 세로 10m의 소공원이야. 남쪽 가운데에 입구를 두고, 동쪽에 가로 4m·세로 3m 쉼터를 배치해. 폭 2m 길을 입구에서 쉼터까지 이어. 축척은 1:200이야.","축척 1:200에서 외곽은 8cm×5cm, 쉼터는 2cm×1.5cm, 길 폭은 1cm야. 남쪽 가운데와 동쪽 쉼터가 실제로 연결되는지 그림을 확인해."],
-  ["수목 감별 과제","나뭇가지의 바늘잎이 길고 단면처럼 모아 보니 한 묶음에 다섯 개다. 성숙한 열매에는 식용 잣이 있다. 수목 이름과 그렇게 판단한 단서 두 가지를 적어.","잣나무. 바늘잎이 5개씩 묶이고 잣이 열매에 들어 있다는 단서를 같이 썼는지 확인해."],
-  ["시공 과제","보도블록을 깔 공원길을 인수했어. 기준점은 있지만 흙이 울퉁불퉁하고, 길 끝에 배수구가 있어. 시공 시작부터 검수까지 해야 할 일을 순서대로 적어.","기준고·배수 방향을 확인하고 바닥을 고른 뒤 다져. 기층과 깔기층을 설계 높이에 맞추고 가장자리와 블록을 고정해. 완성면의 높이·평탄·물 흐름을 확인하고 정리해."]
+  ["도면 작업","아래 구역은 동서 24m×남북 16m의 소공원이다. 입구는 남쪽 가운데에 두고 북동쪽 기존 교목은 보전한다. 가로 6m·세로 4m의 쉼터와 폭 2m의 보행로를 놓아라. 축척 1:200으로 시설 치수를 잡고 단면선 하나를 정해, 절단하는 시설 순서를 메모하라.","대지 도면은 12cm×8cm, 쉼터는 3cm×2cm, 보행로 폭은 1cm다. 입구부터 쉼터가 연결되고 보전 구역을 침범하지 않는지 먼저 검수한다. 단면선 위치와 보는 방향을 표시하고, 평면의 교차 순서를 단면에 옮긴다.","plan","남쪽 입구~보행 연결~보전 구역 확인"],
+  ["필답형 · 계획고와 적산","포장 시작점 표고 101.30m에서 16m 떨어진 집수구까지 1.5% 하향 구배를 둔다. 폭 2m의 산책로에 15cm 두께 기층을 설치한다. 집수구 표고와 기층의 정미 체적을 식과 단위까지 써라.","높이차는 16×0.015=0.24m, 집수구 표고는 101.30−0.24=101.06m다. 경로 평면 면적은 16×2=32m²이고 정미 체적은 32×0.15=4.8m³다. 여기에는 현장 여유나 체적 변화가 반영되지 않았다.","profile","시점 101.30 m~집수구 표고~16 m · 하향 1.5%"],
+  ["필답형 · 품질과 공정","포장이 반복해서 내려앉고 데크 옆 같은 위치에 물도 고인다. 조사 항목과 시공 품질을 확인할 순서를 써라. 표면, 하부 구조, 배수 세 가지를 포함하라.","표면 저점과 기준고를 재고 물길을 확인한다. 침하 구역의 노상·기층 다짐과 두께, 깔기층의 균일성, 끝단 고정을 조사한다. 배수 경로와 방류구의 성능을 확인한 뒤 원인 부위부터 보수하고 표면 구배와 평탄성을 재검사한다.","layers","표층~깔기층~기층~노상"]
 ];
 
 function workPage() {
-  return `<article class="article"><a class="eyebrow" href="#high">고급</a><h1>작업형 과제</h1>
-    <p class="lead">공개 시험의 작업 영역을 바탕으로 새로 구성했어. 조건을 읽고 답안을 써 본 뒤 점검 기준을 펼쳐 봐.</p>
-    ${workTasks.map(([title,prompt,solution],i)=>`<section class="card"><h2>${title}</h2><p>${prompt}</p>
-    <label for="task-${i}">내 설계·작업 메모</label><textarea id="task-${i}" rows="4"></textarea>
+  return `<article class="article"><a class="eyebrow" href="#high">고급 · 조경산업기사</a><h1>도면·필답형 과제</h1>
+    <p class="lead">조경산업기사의 도면 작업과 필답형에 맞춰 만든 연습 과제야. 조건을 읽고 답안을 쓴 뒤 점검 기준을 펼쳐 봐.</p>
+    ${workTasks.map(([title,prompt,solution,kind,legend],i)=>`<section class="card"><h2>${title}</h2><p>${prompt}</p>
+    ${levelFigure("high",kind,legend)}
+    <label for="task-${i}">내 설계·계산·검수 메모</label><textarea id="task-${i}" rows="4"></textarea>
     <details><summary>예시 답안과 점검 기준</summary><p>${solution}</p></details></section>`).join("")}
-    <div class="actions"><a class="button secondary" href="#high-practical">실기 계산·판단 문제</a></div></article>`;
+    <div class="actions"><a class="button secondary" href="#high-practical">고급 실기 문제</a></div></article>`;
 }
-
 route();
